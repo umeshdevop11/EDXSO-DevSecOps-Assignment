@@ -1,28 +1,49 @@
+
 name: test-and-security
+
 on: [push, pull_request, workflow_dispatch]
+
 jobs:
   checks:
     runs-on: ubuntu-latest
+
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-python@v5
-      with: {python-version: '3.12'}
-    - run: pip install -r backend/requirements.txt
-    - run: python -m compileall -q backend
-    - run: pip install pip-audit && pip-audit -r backend/requirements.txt
-    - uses: gitleaks/gitleaks-action@v2
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    - uses: docker/setup-buildx-action@v3
-    - uses: docker/build-push-action@v6
-  with:
-    context: ./backend
-    push: false
-    load: true
-    tags: edxso-api:ci
-    - uses: aquasecurity/trivy-action@v0.36.0
-      with:
-        image-ref: edxso-api:ci
-        format: table
-        exit-code: '1'
-        severity: CRITICAL,HIGH
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Compile Python
+        run: python -m compileall -q backend
+
+      - name: Dependency security audit
+        run: |
+          pip install pip-audit
+          pip-audit -r backend/requirements.txt
+
+      - name: Secret scanning
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: false
+          load: true
+          tags: edxso-api:ci
+
+      - name: Trivy image security scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: edxso-api:ci
+          format: table
+          exit-code: '1'
+          severity: CRITICAL,HIGH
