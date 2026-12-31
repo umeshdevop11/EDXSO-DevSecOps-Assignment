@@ -1,0 +1,28 @@
+import os, time
+from celery import Celery
+from db import connect
+celery = Celery("edxso", broker=os.environ["REDIS_URL"], backend=os.environ["REDIS_URL"])
+celery.conf.update(task_acks_late=True, task_reject_on_worker_lost=True)
+
+@celery.task(bind=True, max_retries=2, default_retry_delay=3)
+def generate_video(self, job_id):
+    with connect() as conn:
+        row = conn.execute("SELECT status,duration_seconds FROM jobs WHERE job_id=%s FOR UPDATE", (job_id,)).fetchone()
+        if not row or row["status"] in ("completed", "failed"):
+            return
+        conn.execute("UPDATE jobs SET status='processing', updated_at=NOW() WHERE job_id=%s", (job_id,))
+        duration = row["duration_seconds"]
+    try:
+        time.sleep(duration)  # simulated video generation
+        with connect() as conn:
+            row = conn.execute("SELECT status FROM jobs WHERE job_id=%s FOR UPDATE", (job_id,)).fetchone()
+            if row and row["status"] != "completed":
+                conn.execute("UPDATE jobs SET status='completed', charged=TRUE, updated_at=NOW() WHERE job_id=%s", (job_id,))
+    except Exception as exc:
+        if self.request.retries < self.max_retries:
+            raise self.retry(exc=exc)
+        with connect() as conn:
+            row = conn.execute("SELECT user_id,status FROM jobs WHERE job_id=%s FOR UPDATE", (job_id,)).fetchone()
+            if row and row["status"] != "completed":
+                conn.execute("UPDATE users SET credits=credits+1 WHERE user_id=%s", (row["user_id"],))
+                conn.execute("UPDATE jobs SET status='failed',error=%s,updated_at=NOW() WHERE job_id=%s", (str(exc)[:400], job_id))

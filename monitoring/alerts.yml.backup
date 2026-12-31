@@ -1,0 +1,18 @@
+groups:
+- name: edxso-demo-alerts
+  rules:
+  - alert: HighAPI5xxRate
+    expr: sum(rate(http_requests_total{status=~"5.."}[2m])) > 0.1
+    for: 1m
+    labels: {severity: warning}
+    annotations: {summary: "API 5xx responses detected"}
+  - alert: APITargetDown
+    expr: up{job="edxso-api"} == 0
+    for: 1m
+    labels: {severity: critical}
+    annotations: {summary: "API metrics target is down"}
+  - alert: HighAPIRequestVolume
+    expr: sum(rate(http_requests_total[2m])) > 20
+    for: 2m
+    labels: {severity: warning}
+    annotations: {summary: "API request volume above demo threshold"}

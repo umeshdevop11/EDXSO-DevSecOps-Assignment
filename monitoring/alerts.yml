@@ -1,0 +1,58 @@
+
+groups:
+  - name: edxso-api-alerts
+    rules:
+
+      # Alert 1: API unavailable
+      - alert: APIUnavailable
+        expr: up{job="edxso-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "EDXSO API is unavailable"
+          description: "Prometheus cannot scrape the API for more than one minute."
+
+      # Alert 2: High API error rate
+      - alert: HighAPIErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{status=~"5.."}[2m]))
+            /
+            clamp_min(sum(rate(http_requests_total[2m])), 0.001)
+          ) > 0.05
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API error rate is above 5 percent"
+          description: "More than 5 percent of API requests are returning HTTP 5xx."
+
+      # Alert 3: Job failures detected
+      - alert: JobFailuresDetected
+        expr: edxso_jobs_failed_last_5m > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Background job failures detected"
+          description: "At least one background job failed in the last five minutes."
+
+      # Additional alert: Celery worker unavailable
+      - alert: CeleryWorkerDown
+        expr: edxso_worker_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Celery worker is unavailable"
+          description: "No Celery worker responded to the health check."
+
+      - alert: FrontendAPIIncident
+        expr: frontend_api_probe_success == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Frontend API configuration or connectivity failure"
+          description: "Synthetic frontend check failed. Check the frontend API URL and API health."

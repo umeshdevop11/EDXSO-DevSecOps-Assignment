@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+.pytest_cache/
+.coverage
+htmlcov/
+
+node_modules/
+.DS_Store
+*.log
+api-error.txt

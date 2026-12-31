@@ -1,0 +1,27 @@
+name: test-and-security
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with: {python-version: '3.12'}
+    - run: pip install -r backend/requirements.txt
+    - run: python -m compileall -q backend
+    - run: pip install pip-audit && pip-audit -r backend/requirements.txt
+    - uses: gitleaks/gitleaks-action@v2
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    - uses: docker/setup-buildx-action@v3
+    - uses: docker/build-push-action@v6
+      with:
+        context: ./backend
+        push: false
+        tags: edxso-api:ci
+    - uses: aquasecurity/trivy-action@0.28.0
+      with:
+        image-ref: edxso-api:ci
+        format: table
+        exit-code: '1'
+        severity: CRITICAL,HIGH
