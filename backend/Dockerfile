@@ -1,25 +1,25 @@
-
-FROM python:3.12-slim
+FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Install latest available Debian security updates
+# Install available security updates
 RUN apt-get update \
     && apt-get upgrade -y \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# Create non-root application user
+# Create non-root user
 RUN useradd --create-home appuser
 
 COPY requirements.txt .
 
-# Upgrade vulnerable build tooling and install dependencies
-RUN python -m pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1" \
-    && python -m pip install --no-cache-dir -r requirements.txt
+# Install dependencies, then upgrade setuptools
+RUN python -m pip install --no-cache-dir --upgrade pip \
+    && python -m pip install --no-cache-dir -r requirements.txt \
+    && python -m pip install --no-cache-dir --upgrade "setuptools>=78.1.1"
 
 COPY . .
 
